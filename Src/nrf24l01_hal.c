@@ -6,7 +6,7 @@
  */
 
 #include "main.h"
-#include "nrf24l01.h"
+#include "nrf24l01_hal.h"
 
 static void SpiWrite( NRF24L01_Handler_t* ptrHandler, uint8_t length );
 static void SpiRead( NRF24L01_Handler_t* ptrHandler, uint8_t length );
