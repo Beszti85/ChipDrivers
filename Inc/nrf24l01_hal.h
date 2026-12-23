@@ -1,12 +1,12 @@
 /*
- * nrf24l01.h
+ * nrf24l01_hal.h
  *
  *  Created on: 2022. júl. 6.
  *      Author: drCsabesz
  */
 
-#ifndef INC_NRF24L01_H_
-#define INC_NRF24L01_H_
+#ifndef INC_NRF24L01_HAL_H_
+#define INC_NRF24L01_HAL_H_
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -104,4 +104,4 @@ void NRF24L01_WriteCE( NRF24L01_Handler_t* ptrHandler, GPIO_PinState value );
 }
 #endif
 
-#endif /* INC_NRF24L01_H_ */
+#endif /* INC_NRF24L01_HAL_H_ */
