@@ -29,30 +29,90 @@ static void WriteAddress( NRF24L01_Handler_t* ptrDrv, NRF24L01_RegParam_e regId,
 
 bool NRF24L01_App_Init( NRF24L01_App_t* ptrApp, NRF24L01_Handler_t* ptrDrv, const NRF24L01_AppConfig_t* ptrConfig )
 {
-  if( ptrApp == NULL || ptrDrv == NULL || ptrConfig == NULL || ptrConfig->Channel > 125u || ptrConfig->PowerLevel > 3u )
+  bool retval = false;
+
+  if( ptrApp != NULL && ptrDrv != NULL && ptrConfig != NULL && ptrConfig->Channel <= 125u && ptrConfig->PowerLevel <= 3u )
   {
-    return false;
+    ptrApp->ptrDrv = ptrDrv;
+    ptrApp->Config = *ptrConfig;
+
+    RF_NRF_TxHal_t txHal =
+    {
+      .Ctx = ptrApp,
+      .LoadPacket = HalLoadPacket,
+      .GetStatus = HalGetTxStatus,
+      .GetTickMs = HAL_GetTick
+    };
+    RF_NRF_RxHal_t rxHal =
+    {
+      .Ctx = ptrApp,
+      .ReadPacket = HalReadPacket
+    };
+    RF_NRF_Tx_Init(&ptrApp->Tx, &txHal, ptrConfig->TxTimeoutMs, ptrConfig->TxDoneCb);
+    RF_NRF_Rx_Init(&ptrApp->Rx, &rxHal, ptrConfig->RxCb);
+
+    NRF24L01_Init(ptrDrv);
+
+    retval = NRF24L01_App_SetMode(ptrApp, ptrConfig->Mode);
   }
+  return retval;
+}
 
-  ptrApp->ptrDrv = ptrDrv;
-  ptrApp->Config = *ptrConfig;
+bool NRF24L01_App_SetMode( NRF24L01_App_t* ptrApp, NRF24L01_AppMode_e mode )
+{
+  NRF24L01_Handler_t* drv = ptrApp->ptrDrv;
+  const NRF24L01_AppConfig_t* cfg = &ptrApp->Config;
+  uint8_t value;
+  bool retval = false;
 
-  RF_NRF_TxHal_t txHal =
+  // Standby while configuring
+  NRF24L01_WriteCE(drv, GPIO_PIN_RESET);
+  NRF24L01_WriteRegister1Byte(drv, NRF24L01_REG_CONFIG, 0u);
+
+  // Pipe 0 is used for both directions; with auto ack the TX side needs the address on pipe 0 too
+  NRF24L01_WriteRegister1Byte(drv, NRF24L01_REG_EN_AA, cfg->AutoAck ? 0x01u : 0x00u);
+  NRF24L01_WriteRegister1Byte(drv, NRF24L01_REG_EN_RXADDR, 0x01u);
+  NRF24L01_WriteRegister1Byte(drv, NRF24L01_REG_SETUP_AW, 0x03u);
+  NRF24L01_WriteRegister1Byte(drv, NRF24L01_REG_SETUP_RETR, cfg->AutoAck ? (SETUP_RETR_ARD_1000US | SETUP_RETR_ARC_15) : 0u);
+  NRF24L01_WriteRegister1Byte(drv, NRF24L01_REG_RF_CH, cfg->Channel);
+
+  value = (uint8_t)(cfg->PowerLevel << 1u);
+  if( cfg->DataRate == NRF24L01_APP_RATE_250K )     
+  { 
+    value |= RF_SETUP_DR_LOW; 
+  }
+  else 
+  if( cfg->DataRate == NRF24L01_APP_RATE_2M )
+  { 
+    value |= RF_SETUP_DR_HIGH; 
+  }
+  NRF24L01_WriteRegister1Byte(drv, NRF24L01_REG_RF_SETUP, value);
+
+  WriteAddress(drv, NRF24L01_REG_TX_ADDR, cfg->Address);
+  WriteAddress(drv, NRF24L01_REG_RX_ADDR_P0, cfg->Address);
+  NRF24L01_WriteRegister1Byte(drv, NRF24L01_REG_RX_PW_P0, RF_NRF_FRAME_SIZE);
+  NRF24L01_WriteRegister1Byte(drv, NRF24L01_REG_DYNPD, 0u);
+  NRF24L01_WriteRegister1Byte(drv, NRF24L01_REG_FEATURE, 0u);
+
+  NRF24L01_FlushTx(drv);
+  NRF24L01_FlushRx(drv);
+  NRF24L01_ClearIRQFlags(drv);
+
+  value = CONFIG_EN_CRC | CONFIG_CRCO | NRF24L01_CONFIG_PWR_UP;
+  if( mode == NRF24L01_APP_MODE_RX )
   {
-    .Ctx = ptrApp,
-    .LoadPacket = HalLoadPacket,
-    .GetStatus = HalGetTxStatus,
-    .GetTickMs = HAL_GetTick
-  };
-  RF_NRF_RxHal_t rxHal =
+    value |= NRF24L01_CONFIG_PRIM_RX;
+  }
+  NRF24L01_WriteRegister1Byte(drv, NRF24L01_REG_CONFIG, value);
+  HAL_Delay(5u);   // Power down -> standby-I startup time (max 4.5ms)
+
+  // Read back to verify that the chip is present and configured
+  if( NRF24L01_ReadRegister1Byte(drv, NRF24L01_REG_CONFIG) == value )
   {
-    .Ctx = ptrApp,
-    .ReadPacket = HalReadPacket
-  };
-  RF_NRF_Tx_Init(&ptrApp->Tx, &txHal, ptrConfig->TxTimeoutMs, ptrConfig->TxDoneCb);
-  RF_NRF_Rx_Init(&ptrApp->Rx, &rxHal, ptrConfig->RxCb);
-
-  NRF24L01_Init(ptrDrv);
-
-  return NRF24L01_App_SetMode(ptrApp, ptrConfig->Mode);
+    ptrApp->Config.Mode = mode;
+    // CE high: RX mode listens, TX mode transmits as soon as the TX FIFO holds data
+    NRF24L01_WriteCE(drv, GPIO_PIN_SET);
+    retval = true;
+  }
+  return retval;
 }
