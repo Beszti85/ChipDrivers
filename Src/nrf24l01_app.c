@@ -27,6 +27,8 @@ static bool HalReadPacket( void* ctx, uint8_t* data );
 static uint32_t HalGetTickMs( void );
 static void WriteAddress( NRF24L01_Handler_t* ptrDrv, NRF24L01_RegParam_e regId, const uint8_t* addr );
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 bool NRF24L01_App_Init( NRF24L01_App_t* ptrApp, NRF24L01_Handler_t* ptrDrv, const NRF24L01_AppConfig_t* ptrConfig )
 {
   bool retval = false;
@@ -58,6 +60,8 @@ bool NRF24L01_App_Init( NRF24L01_App_t* ptrApp, NRF24L01_Handler_t* ptrDrv, cons
   return retval;
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 bool NRF24L01_App_SetMode( NRF24L01_App_t* ptrApp, NRF24L01_AppMode_e mode )
 {
   NRF24L01_Handler_t* drv = ptrApp->ptrDrv;

@@ -87,9 +87,14 @@ static const RegParam_t CmdParam[NRF24L01_REG_NUM] =
   { REG_FEATURE,     2u },
 };
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 void NRF24L01_Init( NRF24L01_Handler_t* ptrHandler )
 {
   uint8_t mapIndex = 0u;
+  // Disable the chip after config
+  NRF24L01_WriteCE(ptrHandler, 0u);
+  // Read all registers and store them in the RegisterMap
   for(int i = 0u; i < NRF24L01_REG_NUM; i++ )
   {
     ptrHandler->TxBuffer[0u] = CMD_READ_REGISTER | CmdParam[i].Addr;
@@ -128,6 +133,8 @@ void NRF24L01_Init( NRF24L01_Handler_t* ptrHandler )
   NRF24L01_WriteCE(ptrHandler, 1u);
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 uint8_t NRF24L01_ReadRegister1Byte( NRF24L01_Handler_t* ptrHandler, NRF24L01_RegParam_e regId )
 {
   uint8_t retval = 0xFFu;
@@ -140,6 +147,8 @@ uint8_t NRF24L01_ReadRegister1Byte( NRF24L01_Handler_t* ptrHandler, NRF24L01_Reg
   return retval;
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 void NRF24L01_WriteRegister1Byte( NRF24L01_Handler_t* ptrHandler, NRF24L01_RegParam_e regId, uint8_t value )
 {
   if( CmdParam[regId].Size == 0x02u )
@@ -150,6 +159,8 @@ void NRF24L01_WriteRegister1Byte( NRF24L01_Handler_t* ptrHandler, NRF24L01_RegPa
   }
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 uint8_t NRF24L01_ReadRegister( NRF24L01_Handler_t* ptrHandler, NRF24L01_RegParam_e regId )
 {
   ptrHandler->TxBuffer[0u] = CMD_READ_REGISTER | CmdParam[regId].Addr;
@@ -157,41 +168,55 @@ uint8_t NRF24L01_ReadRegister( NRF24L01_Handler_t* ptrHandler, NRF24L01_RegParam
   return CmdParam[regId].Size;
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 void NRF24L01_WriteRegister( NRF24L01_Handler_t* ptrHandler, NRF24L01_RegParam_e regId )
 {
   ptrHandler->TxBuffer[0u] = CMD_WRITE_REGISTER | CmdParam[regId].Addr;
   SpiWrite(ptrHandler, CmdParam[regId].Size);
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 void NRF24L01_ReadRxPayload( NRF24L01_Handler_t* ptrHandler, uint8_t length )
 {
   ptrHandler->TxBuffer[0u] = CMD_READ_RX_PAYLOAD;
   SpiRead(ptrHandler, length+1u);
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 void NRF24L01_WriteTxPayload( NRF24L01_Handler_t* ptrHandler, uint8_t length )
 {
   ptrHandler->TxBuffer[0u] = CMD_WRITE_TX_PAYLOAD;
   SpiWrite(ptrHandler, length+1u);
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 void NRF24L01_FlushTx( NRF24L01_Handler_t* ptrHandler )
 {
   ptrHandler->TxBuffer[0u] = CMD_FLUSH_TX;
   SpiWrite(ptrHandler, 1u);
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 void NRF24L01_FlushRx( NRF24L01_Handler_t* ptrHandler )
 {
   ptrHandler->TxBuffer[0u] = CMD_FLUSH_RX;
   SpiWrite(ptrHandler, 1u);
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 void NRF24L01_WriteCE( NRF24L01_Handler_t* ptrHandler, GPIO_PinState value )
 {
   HAL_GPIO_WritePin(ptrHandler->portCE, ptrHandler->pinCE, value);
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 void NRF24L01_ClearIRQFlags( NRF24L01_Handler_t* ptrHandler )
 {
   uint8_t regStatus;
@@ -201,6 +226,8 @@ void NRF24L01_ClearIRQFlags( NRF24L01_Handler_t* ptrHandler )
   NRF24L01_WriteRegister1Byte(ptrHandler, NRF24L01_REG_STATUS, regStatus);
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 static void SpiWrite( NRF24L01_Handler_t* ptrHandler, uint8_t length )
 {
   HAL_GPIO_WritePin(ptrHandler->portCS, ptrHandler->pinCS, GPIO_PIN_RESET);
@@ -212,6 +239,8 @@ static void SpiWrite( NRF24L01_Handler_t* ptrHandler, uint8_t length )
   HAL_GPIO_WritePin(ptrHandler->portCS, ptrHandler->pinCS, GPIO_PIN_SET);
 }
 
+//--------------------------------------------------------------------------
+//--------------------------------------------------------------------------
 static void SpiRead( NRF24L01_Handler_t* ptrHandler, uint8_t length )
 {
   HAL_GPIO_WritePin(ptrHandler->portCS, ptrHandler->pinCS, GPIO_PIN_RESET);
